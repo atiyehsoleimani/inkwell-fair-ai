@@ -17,8 +17,15 @@ class UserRead(BaseModel):
     email: EmailStr
     username: str=Field(min_length=3, max_length=50)
     created_at: datetime
+    paid_until: datetime | None = None   # never accepted from the client
 
 
 class UserInDB(UserRead):
     hashed_password: str
 
+
+class AuthorRead(BaseModel):
+    """Public profile card: no email, no subscription data."""
+    id: int
+    username: str
+    posts: int

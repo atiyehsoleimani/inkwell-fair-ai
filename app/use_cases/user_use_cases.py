@@ -1,6 +1,7 @@
 from app.contracts.user_repository import UserRepository
-from app.schemas.user import UserCreate, UserRead, UserInDB
+from app.schemas.user import AuthorRead, UserCreate, UserRead, UserInDB
 import app.security as security
+from datetime import datetime, timedelta, timezone
 class UserAlreadyExistsError(Exception):
     pass
 class EmailAlreadyTakenError(UserAlreadyExistsError):
@@ -44,6 +45,13 @@ class UserUseCases:
              raise InvalidCredentialError
         return user
 
-    
-    
+    def subscribe(self, user_id: int) -> UserRead:
+        """DEMO ONLY: no real money moves. Paid for 30 days from now."""
+        return self.repo.set_paid_until(user_id, datetime.now(timezone.utc) + timedelta(days=30))
 
+    @staticmethod
+    def has_active_subscription(user: UserRead) -> bool:
+        return user.paid_until is not None and user.paid_until > datetime.now(timezone.utc)
+
+    def list_authors(self) -> list[AuthorRead]:
+        return self.repo.list_authors()

@@ -12,6 +12,12 @@ def create_post(post: PostCreate, post_use_case: PostUseCases=Depends(get_post_u
                 user: UserRead = Depends(get_current_user)) -> PostRead:
     return post_use_case.add(post, user.id)
 
+@router.get("/posts")
+def latest_posts(limit: int = Query(default=30, ge=1, le=100),
+                 post_use_case: PostUseCases = Depends(get_post_use_cases)) -> list[PostRead]:
+    return post_use_case.latest(limit)
+
+
 @router.get("/posts/{post_id}")
 def get_post(post_id: int, post_use_case: PostUseCases=Depends(get_post_use_cases)) -> PostRead:
     try:

@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
-from app.schemas.user import UserRead, UserInDB
+from app.schemas.user import AuthorRead, UserRead, UserInDB
+from datetime import datetime
 
 
 class UserRepository(ABC):
@@ -19,6 +20,13 @@ class UserRepository(ABC):
     def add(self, email: str, username: str, hashed_password: str) -> UserRead:
         raise NotImplementedError
 
+    @abstractmethod
+    def list_authors(self) -> list[AuthorRead]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def set_paid_until(self, user_id: int, paid_until: datetime) -> UserRead:
+        raise NotImplementedError
 
     def exists_by_id(self, id: int) -> bool:
         return self.get_by_id(id) is not None
@@ -28,5 +36,7 @@ class UserRepository(ABC):
 
     def exists_by_email(self, email: str) -> bool:
         return self.get_by_email(email) is not None
+
+    
 
     

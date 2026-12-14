@@ -21,6 +21,7 @@ class PostRead(BaseModel):
     body: str
     created_at: datetime
     ai_allowed: bool
+    duplicate_of_id: int | None = None
 
 
 class AiPermission(BaseModel):

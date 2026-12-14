@@ -1,7 +1,7 @@
 from fastapi import Depends, APIRouter, HTTPException, Query
 from app.use_cases.user_use_cases import UserUseCases
-from app.dependencies import get_current_user,get_follow_use_cases
-from app.schemas.user import UserRead
+from app.dependencies import get_current_user,get_follow_use_cases, get_user_use_cases
+from app.schemas.user import AuthorRead, UserRead
 from app.use_cases.follow_use_cases import FollowUseCases, UserNotFoundError, SelfFollowError,FollowAlreadyExistsError
 from app.use_cases.follow_use_cases import NotFollowingError, SelfUnfollowError 
 
@@ -39,3 +39,9 @@ def unfollow(user_id: int, user: UserRead=Depends(get_current_user),
         raise HTTPException(status_code=404, detail=e.detail)
     except SelfUnfollowError as e:
         raise HTTPException(status_code=400, detail=e.detail)
+
+
+@router.get("/authors")
+def list_authors(user_use_cases: UserUseCases = Depends(get_user_use_cases)) -> list[AuthorRead]:
+    """Public: names of everyone who has written a post (for the reading app)."""
+    return user_use_cases.list_authors()

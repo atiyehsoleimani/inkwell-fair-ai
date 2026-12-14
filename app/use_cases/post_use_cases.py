@@ -72,3 +72,6 @@ class PostUseCases:
         if post is None:
             raise PostNotFoundError
         return post
+
+    def latest(self, limit: int) -> list[PostRead]:
+        return self.repo.latest(limit)

@@ -1,8 +1,8 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from app.models import User, Follow
+from app.models import User, Follow, Post
 from app.contracts.user_repository import UserRepository
-from app.schemas.user import UserInDB, UserRead
+from app.schemas.user import AuthorRead, UserInDB, UserRead
 
 
 class SqlAlchemyUserRepository(UserRepository):
@@ -42,9 +42,16 @@ class SqlAlchemyUserRepository(UserRepository):
         session.refresh(user)
         return UserRead.model_validate(user)
 
-    
+    def set_paid_until(self, user_id: int, paid_until) -> UserRead:
+        user = self.session.get(User, user_id)
+        user.paid_until = paid_until
+        self.session.commit()
+        self.session.refresh(user)
+        return UserRead.model_validate(user)
 
-        
-
-
-    
+    def list_authors(self) -> list[AuthorRead]:
+        stmt = (select(User.id, User.username, func.count(Post.id))
+                .join(Post, Post.author_id == User.id)
+                .group_by(User.id, User.username)
+                .order_by(func.count(Post.id).desc(), User.id))
+        return [AuthorRead(id=i, username=u, posts=n) for i, u, n in self.session.execute(stmt)]

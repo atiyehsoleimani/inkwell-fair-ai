@@ -26,3 +26,26 @@ class PostRepository(ABC):
     def set_ai_allowed(self, post_id: int, allowed: bool) -> PostRead:
         raise NotImplementedError
 
+    @abstractmethod
+    def latest(self, limit: int) -> list[PostRead]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def all_bodies(self) -> list[tuple[int, str]]:
+        """(post_id, body) for every post, oldest first. No author: duplicate detection is text-only."""
+        raise NotImplementedError
+
+    @abstractmethod
+    def set_duplicates(self, duplicate_of: dict[int, int]) -> None:
+        """post_id -> original post_id. Every post not in the dict becomes an original again."""
+        raise NotImplementedError
+
+    @abstractmethod
+    def count_repeated(self, author_id: int) -> tuple[int, int]:
+        """(all posts of this author, how many of them are repeats)"""
+        raise NotImplementedError
+
+    @abstractmethod
+    def count_repeated_all(self) -> list[tuple[int, str, int, int]]:
+        """(author_id, username, posts, repeated) for every author"""
+        raise NotImplementedError

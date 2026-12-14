@@ -1,6 +1,6 @@
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
-from app.models import Post
+from app.models import Post, User
 from app.contracts.post_repository import PostRepository
 from app.schemas.post import PostRead
 
@@ -55,4 +55,29 @@ class SqlAlchemyPostRepository(PostRepository):
         self.session.commit()
         self.session.refresh(post)
         return PostRead.model_validate(post)
-        
+
+    def latest(self, limit: int) -> list[PostRead]:
+        posts = self.session.scalars(select(Post).order_by(Post.created_at.desc(), Post.id.desc()).limit(limit)).all()
+        return [PostRead.model_validate(post) for post in posts]
+
+    def all_bodies(self) -> list[tuple[int, str]]:
+        return [(post_id, body) for post_id, body in self.session.execute(select(Post.id, Post.body).order_by(Post.id))]
+
+    def set_duplicates(self, duplicate_of: dict[int, int]) -> None:
+        self.session.execute(update(Post).values(duplicate_of_id=None))
+        for post_id, original_id in duplicate_of.items():
+            self.session.execute(update(Post).where(Post.id == post_id).values(duplicate_of_id=original_id))
+        self.session.commit()
+
+    def count_repeated(self, author_id: int) -> tuple[int, int]:
+        total, repeated = self.session.execute(
+            select(func.count(), func.count(Post.duplicate_of_id)).where(Post.author_id == author_id)
+        ).one()
+        return total, repeated
+
+    def count_repeated_all(self) -> list[tuple[int, str, int, int]]:
+        stmt = (select(User.id, User.username, func.count(Post.id), func.count(Post.duplicate_of_id))
+                .join(Post, Post.author_id == User.id)
+                .group_by(User.id, User.username)
+                .order_by(func.count(Post.duplicate_of_id).desc(), User.id))
+        return [tuple(row) for row in self.session.execute(stmt)]

@@ -20,11 +20,21 @@ from app.use_cases.indexing_use_cases import IndexingUseCases
 from app.schemas.user import UserRead
 from functools import lru_cache
 from app.contracts.embedder import Embedder
-from app.embedder.sentence_transformer_embedder import SentenceTransformerEmbedder
+from app.embedder.hashing_embedder import HashingEmbedder
+from app.settings import settings
+from app.use_cases.retrieval_use_cases import RetrievalUseCases
+from app.use_cases.payout_use_cases import PayoutUseCases
+from app.use_cases.duplicate_use_cases import DuplicateUseCases
+from app.contracts.usage_repository import UsageRepository
+from app.repository.sqlalchemy_usage_repository import SqlAlchemyUsageRepository
+
 
 @lru_cache
 def get_embedder() -> Embedder:
-    return SentenceTransformerEmbedder()
+    if settings.embedder == "sentence-transformers":
+        from app.embedder.sentence_transformer_embedder import SentenceTransformerEmbedder   # loads the big model
+        return SentenceTransformerEmbedder()
+    return HashingEmbedder()
 
 def get_user_repository(session: Session=Depends(get_db)) -> UserRepository:
     return SqlAlchemyUserRepository(session)
@@ -70,10 +80,29 @@ def get_indexing_use_cases(chunk_repository: ChunkRepository=Depends(get_chunk_r
                            embedder: Embedder=Depends(get_embedder)) -> IndexingUseCases:
     return IndexingUseCases(chunk_repo=chunk_repository, embedder=embedder)
 
-def get_post_use_cases(repository: PostRepository=Depends(get_post_repository), 
+def get_post_use_cases(repository: PostRepository=Depends(get_post_repository),
                        user_repository: UserRepository=Depends(get_user_repository),
                        indexing_use_case: IndexingUseCases=Depends(get_indexing_use_cases)) -> PostUseCases:
     return PostUseCases(repo=repository, user_repo=user_repository, indexer=indexing_use_case)
 
 
+def get_paid_user(user: UserRead = Depends(get_current_user)) -> UserRead:
+    """Who are you? (401 from get_current_user)  +  May you? (403 here)"""
+    if not UserUseCases.has_active_subscription(user):
+        raise HTTPException(status_code=403, detail="Active subscription required")
+    return user
 
+def get_usage_repository(session: Session = Depends(get_db)) -> UsageRepository:
+    return SqlAlchemyUsageRepository(session)
+
+def get_retrieval_use_cases(chunk_repository: ChunkRepository = Depends(get_chunk_repository),
+                            embedder: Embedder = Depends(get_embedder),
+                            usage_repository: UsageRepository = Depends(get_usage_repository)) -> RetrievalUseCases:
+    return RetrievalUseCases(chunk_repo=chunk_repository, embedder=embedder, usage_repo=usage_repository)
+
+def get_payout_use_cases(usage_repository: UsageRepository = Depends(get_usage_repository)) -> PayoutUseCases:
+    return PayoutUseCases(usage_repo=usage_repository)
+
+def get_duplicate_use_cases(post_repository: PostRepository = Depends(get_post_repository),
+                            chunk_repository: ChunkRepository = Depends(get_chunk_repository)) -> DuplicateUseCases:
+    return DuplicateUseCases(post_repo=post_repository, chunk_repo=chunk_repository)
